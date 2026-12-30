@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -B -m unittest discover -s tests
       # Fassungen sind unveränderlich: Der Cache spart Downloads bei Fedlex und den Kantonen
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/helvelex
           key: fedlex-de-${{ github.run_id }}
@@ -32,14 +32,23 @@ jobs:
           python3 -B -m helvelex build --out recht/bund & bund=$!
           python3 -B -m helvelex canton all --out recht --parallel 6 & kantone=$!
           wait $bund; wait $kantone
-      - run: python3 -B scripts/release.py recht release
+      # Auch nach einem Fehler sichern, damit der nächste Lauf nicht alles neu holt
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/helvelex
+          key: fedlex-de-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Packen
+        run: |
+          gh release download --pattern katalog.json --dir alt || echo "Noch kein Release"
+          python3 -B scripts/release.py recht release alt
       - name: Als Release ablegen
         run: |
           inhalt() { python3 -c 'import json,sys; print("\n".join(sorted(m["id"]+" "+m["content"] for m in json.load(open(sys.argv[1])))))' "$1"; }
-          if gh release download --pattern katalog.json --dir alt && [ "$(inhalt alt/katalog.json)" = "$(inhalt release/katalog.json)" ]; then
+          if [ -s alt/katalog.json ] && [ "$(inhalt alt/katalog.json)" = "$(inhalt release/katalog.json)" ]; then
             echo "Nichts geändert, kein neues Release"; exit 0
           fi
           tag="recht-$(date -u +%Y-%m-%d-%H%M)"
-          gh release create "$tag" release/* --title "Rechtsdaten $(date -u +%d.%m.%Y)" --notes "Bundesrecht und 18 Kantone. Übersicht in katalog.json." --latest
+          gh release create "$tag" release/* --title "Rechtsdaten $(date -u +%d.%m.%Y)" --notes-file release.md --latest
           # Die letzten drei Stände genügen
           gh release list --limit 50 --json tagName --jq '.[].tagName | select(startswith("recht-"))' | sort -r | tail -n +4 | xargs -r -n1 gh release delete --yes --cleanup-tag
