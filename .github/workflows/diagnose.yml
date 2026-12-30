@@ -1,0 +1,14 @@
+name: Diagnose
+on: { push: { branches: [diagnose] } }
+permissions: {}
+jobs:
+  bern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          for h in www.belex.sites.be.ch belex.sites.be.ch be.clex.ch bl.clex.ch; do
+            echo "== $h: $(getent ahosts $h | awk '{print $1}' | sort -u | tr '\n' ' ')"
+            curl -sS -o /tmp/x --max-time 25 -w 'http %{http_code} ip %{remote_ip} verbunden %{time_connect}s tls %{time_appconnect}s total %{time_total}s groesse %{size_download} ziel %{redirect_url}\n' "https://$h/api/de/systematic_categories" 2>&1
+          done
+          curl -sS -o /dev/null --max-time 20 -w 'www.be.ch %{http_code} %{time_connect}s\n' https://www.be.ch/ 2>&1 || true
