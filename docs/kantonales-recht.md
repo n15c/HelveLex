@@ -27,6 +27,9 @@ Jeder Kanton ist ein eigenes Paket. Konfiguration: `CANTONS` in
 | VS | SGS | lex.vs.ch (deutsche Fassungen vorhanden) | 131.232 |
 | ZG | BGS | bgs.zg.ch | 131.218 |
 
+**Bern** nimmt aus Rechenzentren keine Verbindungen an (geprüft am 30.12.2026). Aus einem normalen Schweizer Netz lässt sich der Kanton
+mit `helvelex canton BE` selbst laden, in den Releases fehlt er vorläufig.
+
 Noch nicht dabei:
 - **GR** (gr-lex.gr.ch, LexWork): Der Server nimmt aus Rechenzentren keine Verbindungen an, deshalb lässt sich der Kanton nicht automatisch laden.
 - **JU** (rsju.jura.ch) und **NE** (rsn.ne.ch): andere Systeme, keine LexWork-Schnittstelle.

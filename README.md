@@ -13,6 +13,7 @@ Geltendes Schweizer Recht von Bund und Kantonen als durchsuchbare SQLite-Datenba
   und Anhängen. Staatsverträge (SR 0.x), Vereinbarungen und reine Genehmigungsbeschlüsse fehlen bewusst.
 - **18 Kantone:** AG, AI, AR, BE, BL, BS, FR, GL, LU, NW, OW, SG, SH, SO, TG, UR, VS, ZG. Es fehlen interkantonale Verträge und
   Erlasse, die nur als PDF vorliegen.
+- **Bern** fehlt vorläufig in den Releases, weil der Kanton Rechenzentren sperrt. Selbst laden geht.
 - **Noch nicht dabei:** GE, GR, JU, NE, SZ, TI, VD, ZH. Warum, steht in [docs/kantonales-recht.md](docs/kantonales-recht.md).
 
 ## Fertige Daten herunterladen

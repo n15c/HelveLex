@@ -357,7 +357,7 @@ def write_package(records: list[LawRecord], out_dir: Path, name: str, lang: str,
     sha = hashlib.sha256(raw).hexdigest()
     manifest = {"file": db_path.name, "version": sha[:16], "sha256": sha, "size": len(raw),
                 "content": content.hexdigest()}
-    manifest.update({"built": built, "lang": lang, "laws": len(records), "articles": n_articles, "failed": len(failed),
+    manifest.update({"schema": str(SCHEMA_VERSION), "built": built, "lang": lang, "laws": len(records), "articles": n_articles, "failed": len(failed),
                      **vars(info)})
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
     log(f"Fertig in {time.time() - t0:.0f}s: {len(records)} Erlasse, {n_articles} Artikel, "

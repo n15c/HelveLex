@@ -71,13 +71,13 @@ class LexWork:
         self.top_categories: list[tuple[str, str]] = []
         self.types: dict[int, str] = {}
 
-    def _get_json(self, path: str):
-        return json.loads(_request(f"{self.base}/api/{self.lang}/{path}", accept="application/json"))
+    def _get_json(self, path: str, **options):
+        return json.loads(_request(f"{self.base}/api/{self.lang}/{path}", accept="application/json", **options))
 
     def index(self) -> list[Entry]:
         cats: dict[int, str] = {}
         roots: dict[int, str] = {}
-        top = self._get_json("systematic_categories")
+        top = self._get_json("systematic_categories", timeout=30, attempts=2)  # nicht erreichbare Server rasch erkennen
         # Hauptgruppen der kantonalen Systematik, z.B. («I», «Verfassung und Rechte des Volkes») oder («1», «Staat …»)
         self.top_categories = [(n["systematic_category"]["systematic_number"], n["systematic_category"]["name"]) for n in top]
 

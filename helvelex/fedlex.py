@@ -43,16 +43,17 @@ class Version:
     xml_url: str
 
 
-def _request(url: str, data: bytes | None = None, accept: str = "*/*", timeout: int = 120) -> bytes:
+def _request(url: str, data: bytes | None = None, accept: str = "*/*", timeout: int = 120, attempts: int = 5) -> bytes:
     last_err: Exception | None = None
-    for attempt in range(5):
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, "Accept": accept})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
         except Exception as err:  # Netzwerkfehler: mit Backoff wiederholen
             last_err = err
-            time.sleep(2**attempt)
+            if attempt + 1 < attempts:
+                time.sleep(2**attempt)
     raise RuntimeError(f"Abruf fehlgeschlagen: {url}: {last_err}")
 
 
