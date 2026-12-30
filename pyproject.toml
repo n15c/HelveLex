@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "helvelex"
+version = "1.0.0"
+description = "Geltendes Recht von Bund und Kantonen der Schweiz laden"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/n15c/HelveLex"
+
+[project.scripts]
+helvelex = "helvelex.__main__:main"
+
+[tool.setuptools]
+packages = ["helvelex"]

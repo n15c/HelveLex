@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<akomaNtoso xmlns="http://docs.oasis-open.org/legaldocml/ns/akn/3.0" xmlns:fedlex="http://fedlex.admin.ch/">
+<act name="publicLaw">
+<meta><identification source="#ch.bk"><FRBRWork>
+<FRBRdate date="2026-01-01" name="jolux:dateApplicability"/>
+<FRBRname xml:lang="fr" value="Loi de test" shortForm="LT"/>
+<FRBRname xml:lang="de" value="Testgesetz vom 1. Januar 2026" shortForm="TG"/>
+</FRBRWork></identification></meta>
+<preamble><p>Die Bundesversammlung beschliesst:</p></preamble>
+<body>
+<chapter eId="chap_1"><num>1. Kapitel: </num><heading>Allgemeines</heading>
+<section eId="chap_1/sec_1"><num>1. Abschnitt: </num><heading>Grundsatz</heading>
+<article eId="art_1"><num><b>Art. 1</b></num><heading>Zweck</heading>
+<paragraph eId="art_1/para_1"><num>1</num><content><p> Dieses Gesetz regelt Tests.<authorialNote><p>Fussnote eins.</p></authorialNote></p></content></paragraph>
+<paragraph eId="art_1/para_2"><num>2</num><content><blockList><listIntroduction>Es gilt für:</listIntroduction>
+<item><num>a. </num><p>alle Fälle;</p></item><item><num>b. </num><p>Ausnahmen.</p></item></blockList></content></paragraph>
+</article>
+<level eId="chap_1/sec_1/lvl_A" fedlex:role="marginal"><num>A. </num><heading>Begriffe</heading>
+<article eId="art_1_a"><num><b>Art. 1</b><i>a</i></num><paragraph eId="art_1_a/para"><content><p>Ein Test ist eine Prüfung.</p></content></paragraph></article>
+</level>
+</section>
+</chapter>
+<chapter eId="chap_2"><num>2. Kapitel: </num><heading>Schluss</heading>
+<article eId="art_2"><num><b>Art. 2</b><authorialNote><p>Aufgehoben durch Ziff. I des BG vom 1. Jan. 2025.</p></authorialNote></num><paragraph eId="art_2/para"><content><p>…</p></content></paragraph></article>
+</chapter>
+</body>
+</act>
+</akomaNtoso>
