@@ -67,21 +67,41 @@ def sparql(query: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(raw.decode("utf-8"))))
 
 
-def list_acts(lang: str = "de") -> list[Act]:
-    """Alle geltenden Erlasse der Systematischen Rechtssammlung (ein Eintrag pro Erlass)."""
+IN_FORCE = "https://fedlex.data.admin.ch/vocabulary/enforcement-status/0"
+
+
+def list_acts(lang: str = "de", today: str | None = None) -> list[Act]:
+    """Alle geltenden Erlasse der Systematischen Rechtssammlung (ein Eintrag pro Erlass).
+
+    Seit 2024 fehlt bei vielen Erlassen der Status, z.B. beim TabPG (SR 818.32). Dann zählen Inkrafttreten und Ausserkrafttreten.
+    Entwürfe haben beides nicht und bleiben draussen.
+    """
+    today = today or time.strftime("%Y-%m-%d")
     rows = sparql(
         f"""
-SELECT DISTINCT ?cc ?sr ?abbr ?title WHERE {{
+SELECT DISTINCT ?cc ?sr ?abbr ?title ?status ?start ?end WHERE {{
   ?cc a jolux:ConsolidationAbstract ;
-      jolux:inForceStatus <https://fedlex.data.admin.ch/vocabulary/enforcement-status/0> ;
       jolux:classifiedByTaxonomyEntry/skos:notation ?sr ;
       jolux:isRealizedBy ?expr .
   ?expr jolux:language <{LANG_URI[lang]}> ; jolux:title ?title .
   OPTIONAL {{ ?expr jolux:titleShort ?abbr }}
+  OPTIONAL {{ ?cc jolux:inForceStatus ?status }}
+  OPTIONAL {{ ?cc jolux:dateEntryInForce ?start }}
+  OPTIONAL {{ ?cc jolux:dateNoLongerInForce ?end }}
+  FILTER(!BOUND(?status) || ?status = <{IN_FORCE}>)
 }}"""
     )
+    latest: dict[str, str] = {}  # jüngstes Inkrafttreten je SR-Nummer
+    for r in rows:
+        if r["start"] <= today:
+            latest[r["sr"]] = max(latest.get(r["sr"], ""), r["start"])
     acts: dict[str, Act] = {}
     for r in rows:
+        if not r["status"]:
+            ended = r["end"] and r["end"] <= today
+            # Vorgänger ohne Ausserkrafttreten: Der neuere Erlass mit derselben Nummer gilt
+            if not r["start"] or r["start"] > today or ended or r["start"] < latest[r["sr"]]:
+                continue
         if r["cc"] not in acts:
             acts[r["cc"]] = Act(cc=r["cc"], sr=r["sr"].strip(), abbr=clean_text(r.get("abbr") or ""), title=clean_text(r["title"]))
     return sorted(acts.values(), key=lambda a: sr_sort_key(a.sr))

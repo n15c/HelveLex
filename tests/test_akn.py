@@ -77,6 +77,16 @@ class VersionTest(unittest.TestCase):
             self.assertNotIn("xsd:date", q)
             self.assertIn('STR(?d) <= "2027-01-01"', q)
 
+    def test_acts_without_status(self):
+        """Ohne Status zählen die Daten, z.B. beim TabPG (SR 818.32)."""
+        row = {"abbr": "", "title": "Testgesetz", "status": "", "start": "", "end": ""}
+        rows = [{**row, "cc": "a", "sr": "1", "status": fedlex.IN_FORCE}, {**row, "cc": "b", "sr": "2", "start": "2024-10-01"},
+                {**row, "cc": "entwurf", "sr": "3"}, {**row, "cc": "spaeter", "sr": "4", "start": "2027-02-01"},
+                {**row, "cc": "vorbei", "sr": "5", "start": "2024-01-01", "end": "2027-01-01"},
+                {**row, "cc": "vorgaenger", "sr": "2", "start": "2024-01-01"}]
+        with mock.patch.object(fedlex, "sparql", return_value=rows):
+            self.assertEqual([a.cc for a in fedlex.list_acts(today="2027-01-01")], ["a", "b"])
+
     def test_old_lookups_are_dropped(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "versions.json"
