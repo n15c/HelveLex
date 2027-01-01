@@ -23,6 +23,9 @@ mit Stand, Anzahl Erlasse und Prüfsummen. Geprüft wird wöchentlich, ein neues
 Aufbewahrt werden die letzten drei. Bietet Fedlex einen geltenden Erlass nicht als XML an, steht er in `katalog.json` unter `missing` und in den Angaben zum Release. War ein Kanton nicht erreichbar, enthält das Release seinen letzten vollständigen Stand oder lässt ihn weg;
 das steht dann in den Angaben zum Release.
 
+Von jeder Sammlung gibt es zusätzlich eine kompakte Fassung `<name>-kompakt.sqlite.gz`, aufgeführt in `katalog-4.json`. Entpackt ist sie
+rund ein Drittel so gross (Bund 70 statt 212 MB) und für Apps gedacht. Gelesen wird sie wie in [`helvelex/compact.py`](helvelex/compact.py) beschrieben.
+
 ```bash
 curl -LO https://github.com/n15c/HelveLex/releases/latest/download/bund-de.sqlite.gz
 gunzip bund-de.sqlite.gz
@@ -69,7 +72,7 @@ Erlasse mit neuer Fassung. Lass den Cache deshalb stehen.
 | `categories` | Hauptgruppen der Systematik |
 | `meta` | Angaben zur Sammlung, Schemaversion, Bauzeit |
 
-Das genaue Schema steht in [`helvelex/build.py`](helvelex/build.py). Ändert es sich, steigt `meta.schema`.
+Das genaue Schema steht in [`helvelex/build.py`](helvelex/build.py). Ändert es sich, steigt `meta.schema`. Die kompakte Fassung hat Schema 4: `articles.body` ersetzt HTML, Text und Fussnoten, der Volltextindex ist derselbe.
 
 ## Mitmachen
 

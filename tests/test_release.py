@@ -27,7 +27,8 @@ def package(folder: Path, name: str, failed: int = 0) -> dict:
 
 class ReleaseTests(unittest.TestCase):
     def run_release(self, loaded: dict[str, int], old: list[str] = ()) -> tuple[list[str], str]:
-        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release.subprocess, "run"):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release.subprocess, "run"), \
+                mock.patch.object(release, "compact", lambda full, small: small.write_bytes(b"kompakt " + full.read_bytes())):
             t = Path(t)
             for name, failed in loaded.items():
                 package(t / "recht", name, failed)
@@ -39,7 +40,13 @@ class ReleaseTests(unittest.TestCase):
                 (t / "alt/katalog.json").write_text(json.dumps(entries))
             release.main(t / "recht", t / "release", ["ag", "be", "gl", "lu", "zg"], t / "alt")
             ids = [m["id"] for m in json.loads((t / "release/katalog.json").read_text())]
-            self.assertEqual(len(list((t / "release").glob("*.gz"))), len(ids))
+            self.assertEqual(len(list((t / "release").glob("*.gz"))), 2 * len(ids))
+            small = json.loads((t / "release/katalog-4.json").read_text())
+            self.assertEqual([m["id"] for m in small], ids)
+            for m in small:
+                raw = gzip.decompress((t / "release" / (m["file"] + ".gz")).read_bytes())
+                self.assertEqual((raw, m["schema"], m["size"]), (b"kompakt " + m["title"].encode(), "4", len(raw)))
+                self.assertEqual(m["sha256"], hashlib.sha256(raw).hexdigest())
             return ids, (t / "release.md").read_text()
 
     FULL = {"bund": 0, "kanton-ag": 0, "kanton-be": 0, "kanton-gl": 0, "kanton-lu": 0, "kanton-zg": 0}
@@ -66,7 +73,7 @@ class ReleaseTests(unittest.TestCase):
             self.run_release({"bund": 0, "kanton-gl": 0})
 
     def test_missing_laws(self):
-        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release, "compact", lambda a, b: b.write_bytes(b"")):
             t = Path(t)
             m = package(t / "recht", "bund")
             path = t / "recht/bund/manifest.json"

@@ -40,12 +40,12 @@ jobs:
           key: fedlex-de-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Packen
         run: |
-          gh release download --pattern katalog.json --dir alt || echo "Noch kein Release"
+          gh release download --pattern 'katalog*.json' --dir alt || echo "Noch kein Release"
           python3 -B scripts/release.py recht release alt
       - name: Als Release ablegen
         run: |
-          inhalt() { python3 -c 'import json,sys; print("\n".join(sorted(m["id"]+" "+m["content"] for m in json.load(open(sys.argv[1])))))' "$1"; }
-          if [ -s alt/katalog.json ] && [ "$(inhalt alt/katalog.json)" = "$(inhalt release/katalog.json)" ]; then
+          inhalt() { python3 -c 'import json,sys; print("\n".join(sorted(m["id"]+" "+m["schema"]+" "+m["content"] for m in json.load(open(sys.argv[1])))))' "$1"; }
+          if [ -s alt/katalog-4.json ] && [ "$(inhalt alt/katalog-4.json)" = "$(inhalt release/katalog-4.json)" ]; then
             echo "Nichts geändert, kein neues Release"; exit 0
           fi
           tag="recht-$(date -u +%Y-%m-%d-%H%M)"
