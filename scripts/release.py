@@ -1,4 +1,5 @@
 """Packt die geladenen Sammlungen für ein Release: <name>.sqlite.gz mit katalog.json, dazu kompakt <name>-kompakt.sqlite.gz mit katalog-4.json.
+Erlasse, die in der kompakten Fassung nur mit Titel stehen, liegen einzeln abrufbar in <name>-online.json und <name>-online.bin.
 
 Der Bund muss vollständig geladen sein. Erlasse, die Fedlex nicht als XML anbietet, stehen in den Angaben zum Release. Ist ein Kanton nicht erreichbar oder unvollständig, gilt sein Stand aus dem letzten Release;
 gibt es keinen, fehlt der Kanton. Fallen mehr als MAX_MISSING Kantone aus, liegt es eher an uns: Abbruch.
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from helvelex import CANTONS  # noqa: E402
 from helvelex.compact import COMPACT_SCHEMA_VERSION, compact  # noqa: E402
+from helvelex.online import ONLINE_SR, write_online  # noqa: E402
 
 MAX_MISSING = 3
 MAX_MISSING_LAWS = 0.02  # Anteil geltender Bundeserlasse, die ohne XML-Fassung fehlen dürfen
@@ -47,17 +49,22 @@ def previous(old: Path | None, name: str) -> tuple[dict, bytes] | None:
 
 
 def add_compact(entry: dict, out: Path) -> dict:
-    """Kompakte Fassung zur gepackten Datei eines Eintrags ablegen. Gibt den Eintrag dafür zurück."""
+    """Kompakte Fassung zur gepackten Datei eines Eintrags ablegen, dazu die Texte, die darin fehlen. Gibt den Eintrag dafür zurück."""
+    online = ONLINE_SR.get(entry["id"], ())
     with tempfile.TemporaryDirectory() as t:
         full, small = Path(t) / entry["file"], Path(t) / entry["file"].replace(".sqlite", "-kompakt.sqlite")
         full.write_bytes(gzip.decompress((out / (entry["file"] + ".gz")).read_bytes()))
-        compact(full, small)
+        compact(full, small, online)
+        if online:
+            write_online(full, full.stem, out, online)
         raw = small.read_bytes()
     packed = gzip.compress(raw, 9, mtime=0)
     (out / (small.name + ".gz")).write_bytes(packed)
     print(f"{entry['title']}, kompakt: {len(raw) / 1e6:.1f} MB, gepackt {len(packed) / 1e6:.1f} MB")
     sha = hashlib.sha256(raw).hexdigest()
-    return {**entry, "file": small.name, "schema": str(COMPACT_SCHEMA_VERSION), "version": sha[:16], "sha256": sha,
+    # Auch eine andere Auswahl ist eine Änderung
+    content = entry["content"] + ("+online=" + ",".join(online) if online else "")
+    return {**entry, "content": content, "file": small.name, "schema": str(COMPACT_SCHEMA_VERSION), "version": sha[:16], "sha256": sha,
             "size": len(raw), "gz_size": len(packed)}
 
 

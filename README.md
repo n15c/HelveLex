@@ -25,6 +25,8 @@ das steht dann in den Angaben zum Release.
 
 Von jeder Sammlung gibt es zusätzlich eine kompakte Fassung `<name>-kompakt.sqlite.gz`, aufgeführt in `katalog-4.json`. Entpackt ist sie
 rund ein Drittel so gross (Bund 70 statt 212 MB) und für Apps gedacht. Gelesen wird sie wie in [`helvelex/compact.py`](helvelex/compact.py) beschrieben.
+Die Erlasse zu Schule (SR 41) sowie Wissenschaft und Forschung (SR 42) stehen dort nur mit Nummer, Kürzel und Titel. Ihr Text lässt sich
+einzeln aus `bund-de-online.bin` abrufen, siehe [`helvelex/online.py`](helvelex/online.py). Die gewöhnliche Fassung enthält weiterhin alles.
 
 ```bash
 curl -LO https://github.com/n15c/HelveLex/releases/latest/download/bund-de.sqlite.gz
