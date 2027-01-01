@@ -113,6 +113,10 @@ def log(*args) -> None:
 RECHECK_DAYS = 60
 
 
+# Steigt, wenn sich die Abfrage der Fassungen ändert: Gemerktes gilt dann nicht mehr, alles wird einmal neu nachgeschlagen
+LOOKUP_VERSION = 2
+
+
 class VersionState:
     """Merkt sich pro Erlass die zuletzt gefundene Fassung, damit nur Änderungen nachgeschlagen werden."""
 
@@ -122,13 +126,15 @@ class VersionState:
             data = json.loads(path.read_text())
         except (OSError, ValueError):
             data = {}
+        if data.get("lookup") != LOOKUP_VERSION:
+            data = {}
         self.checked: str | None = data.get("checked")
         self.acts: dict[str, dict] = data.get("acts", {})
 
     def save(self, today: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"checked": today, "acts": self.acts}))
+        tmp.write_text(json.dumps({"lookup": LOOKUP_VERSION, "checked": today, "acts": self.acts}))
         tmp.replace(self.path)
 
 
@@ -181,6 +187,7 @@ def build(out_dir: Path, lang: str = "de", workers: int = 8, only_sr: list[str] 
 
     results = []
     failed: list[str] = []
+    missing: list[str] = []  # geltend, aber ohne XML-Fassung bei Fedlex
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(fetch_law, a, lang, cache, today, known.get(a.cc)) for a in acts]
         for n, fut in enumerate(as_completed(futures), 1):
@@ -191,6 +198,7 @@ def build(out_dir: Path, lang: str = "de", workers: int = 8, only_sr: list[str] 
                 continue
             state.acts[act.cc] = {"uri": version.uri, "date": version.date, "xml_url": version.xml_url} if version else {}
             if law is None:
+                missing.append(act.sr)
                 continue
             results.append((act, version, law))
             if n % 250 == 0:
@@ -204,7 +212,7 @@ def build(out_dir: Path, lang: str = "de", workers: int = 8, only_sr: list[str] 
     info = PackageInfo(id="bund", title="Bundesrecht", short="Bund", collection="SR",
                        source_label="Fedlex", source_url="https://www.fedlex.admin.ch")
     return write_package(records, out_dir, name=f"bund-{lang}", lang=lang, info=info, categories=SR_GROUPS,
-                         failed=failed, t0=t0)
+                         failed=failed, missing=sorted(missing), t0=t0)
 
 
 def build_canton(code: str, data_dir: Path, lang: str = "de", workers: int = 4, cache_root: Path | None = None,
@@ -303,7 +311,7 @@ class LawRecord:
 
 def write_package(records: list[LawRecord], out_dir: Path, name: str, lang: str, info: PackageInfo,
                   categories: list[tuple[str, str]] | None = None, failed: list[str] | None = None,
-                  t0: float | None = None) -> dict:
+                  missing: list[str] | None = None, t0: float | None = None) -> dict:
     """Erlasse in eine SQLite-Datenbank mit Volltextindex schreiben, dazu manifest.json."""
     t0 = t0 or time.time()
     failed = failed or []
@@ -358,10 +366,12 @@ def write_package(records: list[LawRecord], out_dir: Path, name: str, lang: str,
     manifest = {"file": db_path.name, "version": sha[:16], "sha256": sha, "size": len(raw),
                 "content": content.hexdigest()}
     manifest.update({"schema": str(SCHEMA_VERSION), "built": built, "lang": lang, "laws": len(records), "articles": n_articles, "failed": len(failed),
-                     **vars(info)})
+                     "missing": missing or [], **vars(info)})
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
     log(f"Fertig in {time.time() - t0:.0f}s: {len(records)} Erlasse, {n_articles} Artikel, "
         f"{db_path.stat().st_size / 1e6:.1f} MB, {len(failed)} Fehler")
     for f in failed[:20]:
         log("  Fehler:", f)
+    if missing:
+        log(f"  Ohne XML-Fassung, fehlen: {', '.join(missing)}")
     return manifest

@@ -20,7 +20,7 @@ Geltendes Schweizer Recht von Bund und Kantonen als durchsuchbare SQLite-Datenba
 
 Unter [Releases](https://github.com/n15c/HelveLex/releases/latest) liegt je Sammlung eine Datei `<name>.sqlite.gz`, dazu `katalog.json`
 mit Stand, Anzahl Erlasse und Prüfsummen. Geprüft wird wöchentlich, ein neues Release entsteht nur, wenn sich ein Erlass geändert hat.
-Aufbewahrt werden die letzten drei. War ein Kanton nicht erreichbar, enthält das Release seinen letzten vollständigen Stand oder lässt ihn weg;
+Aufbewahrt werden die letzten drei. Bietet Fedlex einen geltenden Erlass nicht als XML an, steht er in `katalog.json` unter `missing` und in den Angaben zum Release. War ein Kanton nicht erreichbar, enthält das Release seinen letzten vollständigen Stand oder lässt ihn weg;
 das steht dann in den Angaben zum Release.
 
 ```bash

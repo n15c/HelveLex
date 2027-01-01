@@ -1,6 +1,6 @@
 """Packt die geladenen Sammlungen für ein Release: <name>.sqlite.gz und katalog.json.
 
-Der Bund muss vollständig sein. Ist ein Kanton nicht erreichbar oder unvollständig, gilt sein Stand aus dem letzten Release;
+Der Bund muss vollständig geladen sein. Erlasse, die Fedlex nicht als XML anbietet, stehen in den Angaben zum Release. Ist ein Kanton nicht erreichbar oder unvollständig, gilt sein Stand aus dem letzten Release;
 gibt es keinen, fehlt der Kanton. Fallen mehr als MAX_MISSING Kantone aus, liegt es eher an uns: Abbruch.
 
 Aufruf: python scripts/release.py <Ordner mit den Sammlungen> <Zielordner> [Ordner mit katalog.json des letzten Release]
@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from helvelex import CANTONS  # noqa: E402
 
 MAX_MISSING = 3
+MAX_MISSING_LAWS = 0.02  # Anteil geltender Bundeserlasse, die ohne XML-Fassung fehlen dürfen
 
 
 def manifest(src: Path, name: str) -> dict:
@@ -53,8 +54,14 @@ def main(src: Path, out: Path, codes: list[str], old: Path | None = None) -> Non
     missing = [n for n, m in found.items() if incomplete(m)]
     if "bund" in missing or len(missing) > MAX_MISSING:
         sys.exit("Nicht vollständig geladen: " + ", ".join(missing))
+    gaps = found["bund"].get("missing", [])
+    if len(gaps) > MAX_MISSING_LAWS * found["bund"]["laws"]:
+        sys.exit(f"Zu viele Bundeserlasse ohne Fassung ({len(gaps)}): " + ", ".join(gaps))
     out.mkdir(parents=True, exist_ok=True)
     catalog, notes = [], []
+    if gaps:
+        notes.append("Im Bundesrecht fehlen Erlasse, die Fedlex noch nicht als XML anbietet: SR " + ", ".join(gaps) + ".")
+        print(f"::warning::{notes[-1]}")
     for name, m in found.items():
         if name in missing:
             canton = CANTONS[name.removeprefix("kanton-").upper()]["name"]

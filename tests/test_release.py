@@ -65,6 +65,18 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_release({"bund": 0, "kanton-gl": 0})
 
+    def test_missing_laws(self):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()):
+            t = Path(t)
+            m = package(t / "recht", "bund")
+            path = t / "recht/bund/manifest.json"
+            path.write_text(json.dumps({**m, "laws": 100, "missing": ["941.10"]}))
+            release.main(t / "recht", t / "release", [])
+            self.assertIn("SR 941.10", (t / "release.md").read_text())
+            path.write_text(json.dumps({**m, "laws": 100, "missing": ["1", "2", "3"]}))
+            with self.assertRaises(SystemExit):
+                release.main(t / "recht", t / "release", [])
+
 
 if __name__ == "__main__":
     unittest.main()

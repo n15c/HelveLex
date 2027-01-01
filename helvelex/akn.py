@@ -225,6 +225,9 @@ def parse(xml_bytes: bytes, sr: str = "", abbr: str = "", lang: str = "de") -> L
 
     if body is not None:
         walk(body, None, 0, [])
+        if not articles:  # einzelne Verordnungen sind nur in Ziffern gegliedert, z.B. TAFV 1 (SR 741.412)
+            toc.clear()
+            _parse_sections(body, toc, articles, None, "", "", "body", "ziff", [])
     _parse_annexes(act, toc, articles)
     return Law(title=title, abbr=abbr, sr=sr, date=date, toc=toc, articles=articles, preamble=preamble)
 
@@ -266,47 +269,56 @@ def _parse_annexes(act: ET.Element, toc: list[TocNode], articles: list[Article])
         body = doc.find(NS + "mainBody")
         if body is None:
             continue
-        pending: list[ET.Element] = []
-        state = {"notes": head_notes.notes}
+        _parse_sections(body, toc, articles, node.idx, label, title, eid, f"anh{i}", head_notes.notes)
 
-        def flush(parent_idx: int, heading: str, marginal: list[str], sub_eid: str) -> None:
-            if not pending:
-                return
-            r = _Renderer()
-            r.notes = state["notes"]
-            state["notes"] = []
-            html_body = "".join(r.node(x) for x in pending)
-            text = _clean(" ".join(plain(x) for x in pending))
-            ordn = len(articles)
-            articles.append(Article(
-                ord=ordn, eid=sub_eid, num=f"anh{i}-{ordn}", label=label, heading=heading,
-                marginal=" · ".join(marginal), toc=parent_idx, html=html_body, text=text, notes=r.notes,
-                repealed=bool(re.fullmatch(r"(…|\.\.\.)?\s*(Aufgehoben|Abrogé|Abrogato).*", text)),
-            ))
-            for idx in _ancestors(toc, parent_idx):
-                if toc[idx].first_article is None:
-                    toc[idx].first_article = ordn
-            pending.clear()
 
-        def walk(el: ET.Element, parent_idx: int, depth: int, marginal: list[str], heading: str, el_eid: str) -> None:
-            n_intro = 0
-            for c in el:
-                name = _local(c.tag)
-                if name in ("num", "heading"):
-                    continue
-                if name in CONTAINERS:
-                    flush(parent_idx, heading, marginal, f"{el_eid}/text{n_intro}")
-                    n_intro += 1
-                    h = _clean(f"{plain(c.find(NS + 'num'))} {plain(c.find(NS + 'heading'))}")
-                    c_eid = c.get("eId") or f"{el_eid}/lvl{len(toc)}"
-                    if any(_local(x.tag) in CONTAINERS for x in c):
-                        sub = TocNode(idx=len(toc), parent=parent_idx, level=depth, num="", heading=h, eid=c_eid)
-                        toc.append(sub)
-                        walk(c, sub.idx, depth + 1, marginal + [h], h, c_eid)
-                    else:
-                        walk(c, parent_idx, depth, marginal, h, c_eid)
+def _parse_sections(body: ET.Element, toc: list[TocNode], articles: list[Article], root: int | None, label: str,
+                    title: str, eid: str, prefix: str, first_notes: list[str]) -> None:
+    """Text ohne Artikel in lesbare Abschnitte zerlegen. Ohne «label» ist die Ziffer des Abschnitts seine Bezeichnung."""
+    pending: list[ET.Element] = []
+    state = {"notes": first_notes}
+
+    def flush(parent: int | None, num: str, heading: str, marginal: list[str], sub_eid: str) -> None:
+        if not pending:
+            return
+        r = _Renderer()
+        r.notes = state["notes"]
+        state["notes"] = []
+        html_body = "".join(r.node(x) for x in pending)
+        text = _clean(" ".join(plain(x) for x in pending))
+        ordn = len(articles)
+        articles.append(Article(
+            ord=ordn, eid=sub_eid, num=f"{prefix}-{ordn}" if label else (num.lower() or f"{prefix}-{ordn}"),
+            label=label or (f"Ziff. {num}" if num else "Text"), heading=heading,
+            marginal=" · ".join(marginal), toc=parent, html=html_body, text=text, notes=r.notes,
+            repealed=bool(re.fullmatch(r"(…|\.\.\.)?\s*(Aufgehoben|Abrogé|Abrogato).*", text)),
+        ))
+        for idx in _ancestors(toc, parent):
+            if toc[idx].first_article is None:
+                toc[idx].first_article = ordn
+        pending.clear()
+
+    def walk(el: ET.Element, parent: int | None, depth: int, marginal: list[str], num: str, heading: str, el_eid: str) -> None:
+        n_intro = 0
+        for c in el:
+            name = _local(c.tag)
+            if name in ("num", "heading"):
+                continue
+            if name in CONTAINERS:
+                flush(parent, num, heading, marginal, f"{el_eid}/text{n_intro}")
+                n_intro += 1
+                c_num, c_head = plain(c.find(NS + "num")), plain(c.find(NS + "heading"))
+                full = _clean(f"{c_num} {c_head}")
+                c_eid = c.get("eId") or f"{el_eid}/lvl{len(toc)}"
+                own = ("", full) if label else (c_num.rstrip(". "), c_head)
+                if any(_local(x.tag) in CONTAINERS for x in c):
+                    sub = TocNode(idx=len(toc), parent=parent, level=depth, num="" if label else c_num, heading=full if label else c_head, eid=c_eid)
+                    toc.append(sub)
+                    walk(c, sub.idx, depth + 1, marginal + [full], *own, c_eid)
                 else:
-                    pending.append(c)
-            flush(parent_idx, heading, marginal, el_eid if n_intro == 0 else f"{el_eid}/text{n_intro}")
+                    walk(c, parent, depth, marginal, *own, c_eid)
+            else:
+                pending.append(c)
+        flush(parent, num, heading, marginal, el_eid if n_intro == 0 else f"{el_eid}/text{n_intro}")
 
-        walk(body, node.idx, 1, [], title, eid)
+    walk(body, root, 0 if root is None else 1, [], "", title, eid)

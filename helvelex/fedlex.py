@@ -24,7 +24,6 @@ LANG_URI = {
 PREFIXES = """
 PREFIX jolux: <http://data.legilux.public.lu/resource/ontology/jolux#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 """
 
 
@@ -89,13 +88,16 @@ SELECT DISTINCT ?cc ?sr ?abbr ?title WHERE {{
 
 
 def current_version(cc: str, lang: str = "de", today: str | None = None) -> Version | None:
-    """Neueste Fassung, die heute anwendbar ist und als XML vorliegt."""
+    """Neueste Fassung, die heute anwendbar ist und als XML vorliegt.
+
+    Daten werden als Text verglichen: Der Vergleich als xsd:date lässt bei Fedlex Fassungen aus, z.B. beim WZG (SR 941.10).
+    """
     today = today or time.strftime("%Y-%m-%d")
     rows = sparql(
         f"""
 SELECT ?c ?d ?file WHERE {{
   ?c jolux:isMemberOf <{cc}> ; jolux:dateApplicability ?d ; jolux:isRealizedBy ?e .
-  FILTER(?d <= "{today}"^^xsd:date)
+  FILTER(STR(?d) <= "{today}")
   ?e jolux:language <{LANG_URI[lang]}> ; jolux:isEmbodiedBy ?m .
   ?m jolux:userFormat <https://fedlex.data.admin.ch/vocabulary/user-format/xml> ;
      jolux:isExemplifiedBy ?file .
@@ -113,7 +115,7 @@ def changed_since(since: str, today: str) -> set[str]:
         f"""
 SELECT DISTINCT ?cc WHERE {{
   ?c jolux:isMemberOf ?cc ; jolux:dateApplicability ?d .
-  FILTER(?d > "{since}"^^xsd:date && ?d <= "{today}"^^xsd:date)
+  FILTER(STR(?d) > "{since}" && STR(?d) <= "{today}")
 }}"""
     )
     return {r["cc"] for r in rows}

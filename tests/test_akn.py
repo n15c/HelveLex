@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -65,6 +66,37 @@ class FedlexTextTest(unittest.TestCase):
         self.assertEqual(fedlex.clean_text("gemäss Artikel 26<i>a</i>&nbsp; Absatz 2"), "gemäss Artikel 26a Absatz 2")
 
 
+class VersionTest(unittest.TestCase):
+    def test_dates_compared_as_text(self):
+        """Mit xsd:date lässt Fedlex Fassungen aus, z.B. beim WZG (SR 941.10)."""
+        queries = []
+        with mock.patch.object(fedlex, "sparql", side_effect=lambda q: queries.append(q) or []):
+            fedlex.current_version("https://example.org/eli/cc/1", today="2027-01-01")
+            fedlex.changed_since("2026-11-01", "2027-01-01")
+        for q in queries:
+            self.assertNotIn("xsd:date", q)
+            self.assertIn('STR(?d) <= "2027-01-01"', q)
+
+    def test_old_lookups_are_dropped(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "versions.json"
+            path.write_text('{"checked": "2026-12-30", "acts": {"a": {"xml_url": "x"}}}')
+            state = build.VersionState(path)
+            self.assertEqual((state.checked, state.acts), (None, {}))
+            state.acts = {"a": {"xml_url": "y"}}
+            state.save("2027-01-01")
+            self.assertEqual(build.VersionState(path).acts, state.acts)
+
+    def test_missing_version_is_reported(self):
+        acts = [fedlex.Act(cc=f"https://example.org/eli/cc/{n}", sr=f"999.{n}", abbr="", title="Testgesetz") for n in (1, 2)]
+        version = fedlex.Version(uri="u", date="2026-01-01", xml_url="x")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fedlex, "list_acts", return_value=acts), \
+                mock.patch.object(fedlex, "current_version", side_effect=lambda cc, *a: version if cc.endswith("/1") else None), \
+                mock.patch.object(fedlex, "download", return_value=FIXTURE), mock.patch.object(build, "log"):
+            m = build.build(Path(d) / "out", cache=Path(d) / "cache")
+        self.assertEqual((m["laws"], m["failed"], m["missing"]), (1, 0, ["999.2"]))
+
+
 class FilterTest(unittest.TestCase):
     def test_treaty_like(self):
         f = build.is_treaty_like
@@ -75,10 +107,6 @@ class FilterTest(unittest.TestCase):
         self.assertFalse(f("220", "Bundesgesetz vom 30. März 1911 betreffend die Ergänzung des Schweizerischen Zivilgesetzbuches"))
         self.assertFalse(f("101", "Bundesverfassung der Schweizerischen Eidgenossenschaft vom 18. April 1999"))
         self.assertFalse(f("814.20", "Bundesgesetz vom 24. Januar 1991 über den Schutz der Gewässer"))
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 ANNEX_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -106,3 +134,20 @@ class AnnexTest(unittest.TestCase):
         self.assertIn("Nichtmitführen des Führerausweises", table.text)
         self.assertFalse(table.repealed)
         self.assertEqual([(t.num, t.heading, t.level) for t in law.toc], [("Anhang 1", "", 0), ("", "Bussenliste", 1)])
+
+
+class NumberedTest(unittest.TestCase):
+    def test_law_without_articles(self):
+        """Nur in Ziffern gegliederte Erlasse wie TAFV 1 behalten ihren Text."""
+        xml = ANNEX_XML.replace(ANNEX_XML[ANNEX_XML.index(b"<body>"):ANNEX_XML.index(b"<components>")], """<body>
+<level eId="lvl_1"><num>1</num><heading>Allgemeines</heading><level eId="lvl_1_1"><num>1.1</num><heading>Geltungsbereich</heading><p>Gilt für Anhänger.</p></level></level>
+<level eId="lvl_2"><num>2.</num><heading>Vollzug</heading><p>Die Kantone vollziehen.</p></level></body>""".encode())
+        law = akn.parse(xml, sr="999.3")
+        self.assertEqual([(a.num, a.label, a.heading, a.text) for a in law.articles[:2]],
+                         [("1.1", "Ziff. 1.1", "Geltungsbereich", "Gilt für Anhänger."), ("2", "Ziff. 2", "Vollzug", "Die Kantone vollziehen.")])
+        self.assertEqual([a.label for a in law.articles[2:]], ["Anhang 1", "Anhang 1"])
+        self.assertEqual((law.toc[0].num, law.toc[0].heading, law.toc[0].first_article), ("1", "Allgemeines", 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
