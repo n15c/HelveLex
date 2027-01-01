@@ -28,7 +28,8 @@ def package(folder: Path, name: str, failed: int = 0) -> dict:
 class ReleaseTests(unittest.TestCase):
     def run_release(self, loaded: dict[str, int], old: list[str] = ()) -> tuple[list[str], str]:
         with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release.subprocess, "run"), \
-                mock.patch.object(release, "compact", lambda full, small: small.write_bytes(b"kompakt " + full.read_bytes())):
+                mock.patch.object(release, "write_online") as online, \
+                mock.patch.object(release, "compact", lambda full, small, online: small.write_bytes(b"kompakt " + full.read_bytes())):
             t = Path(t)
             for name, failed in loaded.items():
                 package(t / "recht", name, failed)
@@ -43,6 +44,8 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(len(list((t / "release").glob("*.gz"))), 2 * len(ids))
             small = json.loads((t / "release/katalog-4.json").read_text())
             self.assertEqual([m["id"] for m in small], ids)
+            self.assertEqual([c.args[1] for c in online.call_args_list], ["bund-de"])
+            self.assertEqual([m["id"] for m in small if m["content"].endswith("+online=41,42")], ["bund"])
             for m in small:
                 raw = gzip.decompress((t / "release" / (m["file"] + ".gz")).read_bytes())
                 self.assertEqual((raw, m["schema"], m["size"]), (b"kompakt " + m["title"].encode(), "4", len(raw)))
@@ -73,7 +76,8 @@ class ReleaseTests(unittest.TestCase):
             self.run_release({"bund": 0, "kanton-gl": 0})
 
     def test_missing_laws(self):
-        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release, "compact", lambda a, b: b.write_bytes(b"")):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(release, "write_online"), \
+                mock.patch.object(release, "compact", lambda a, b, online: b.write_bytes(b"")):
             t = Path(t)
             m = package(t / "recht", "bund")
             path = t / "recht/bund/manifest.json"
